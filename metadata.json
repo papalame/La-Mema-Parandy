@@ -1,0 +1,6 @@
+{
+  "name": "Pustaka Aksara",
+  "description": "Ekosistem pustaka data terbuka dan layanan jual beli, tukar baca, serta peminjaman buku untuk komunitas literasi di Indonesia.",
+  "requestFramePermissions": ["camera", "microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

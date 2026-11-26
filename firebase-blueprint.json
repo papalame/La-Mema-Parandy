@@ -1,0 +1,502 @@
+{
+  "entities": {
+    "CommunityNode": {
+      "title": "CommunityNode",
+      "description": "Simpul komunitas literasi dan taman baca aktif di berbagai kota di Indonesia.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "city": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "district": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "establishedYear": {
+          "type": "integer"
+        },
+        "catalogCount": {
+          "type": "integer"
+        },
+        "monthlyCirculation": {
+          "type": "integer"
+        },
+        "specialty": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "coordinator": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "openHours": {
+          "type": "string",
+          "maxLength": 80
+        }
+      },
+      "required": ["id", "name", "city", "district", "establishedYear", "catalogCount", "monthlyCirculation", "specialty", "coordinator", "openHours"]
+    },
+    "BookInventory": {
+      "title": "BookInventory",
+      "description": "Entitas utama inventaris buku milik anggota komunitas beserta metadata ISBN, genre, harga, dan status stok.",
+      "type": "object",
+      "properties": {
+        "isbn": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 20,
+          "pattern": "^[0-9X\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 180
+        },
+        "author": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "publisher": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "year": {
+          "type": "integer"
+        },
+        "pages": {
+          "type": "integer"
+        },
+        "language": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 50
+        },
+        "category": {
+          "type": "string",
+          "enum": [
+            "Sastra & Fiksi",
+            "Sejarah & Nusantara",
+            "Filsafat & Sosial",
+            "Arsitektur & Seni",
+            "Bisnis & Ekonomi",
+            "Sains & Teknologi"
+          ]
+        },
+        "condition": {
+          "type": "string",
+          "enum": [
+            "Baru Segel",
+            "Bekas Terawat (95%)",
+            "Bekas Layak Baca (85%)",
+            "Edisi Kolektor"
+          ]
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["beli", "tukar", "pinjam"]
+        },
+        "stockStatus": {
+          "type": "string",
+          "enum": ["Tersedia", "Dipesan", "Dipinjam", "Habis"]
+        },
+        "stock": {
+          "type": "integer"
+        },
+        "priceIdr": {
+          "type": "number"
+        },
+        "fairMarketBenchmarkIdr": {
+          "type": "number"
+        },
+        "city": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "communityName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "synopsis": {
+          "type": "string",
+          "maxLength": 1200
+        },
+        "coverImage": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "exchangePreference": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "sourceUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "isbn",
+        "title",
+        "author",
+        "publisher",
+        "year",
+        "pages",
+        "language",
+        "category",
+        "condition",
+        "mode",
+        "stockStatus",
+        "stock",
+        "priceIdr",
+        "fairMarketBenchmarkIdr",
+        "city",
+        "communityName",
+        "ownerUid",
+        "ownerName",
+        "synopsis",
+        "coverImage",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "InventoryStockLog": {
+      "title": "InventoryStockLog",
+      "description": "Riwayat mutasi jumlah stok dan status ketersediaan buku milik anggota.",
+      "type": "object",
+      "properties": {
+        "bookId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "previousStock": {
+          "type": "integer"
+        },
+        "newStock": {
+          "type": "integer"
+        },
+        "previousStatus": {
+          "type": "string",
+          "enum": ["Tersedia", "Dipesan", "Dipinjam", "Habis"]
+        },
+        "newStatus": {
+          "type": "string",
+          "enum": ["Tersedia", "Dipesan", "Dipinjam", "Habis"]
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 160
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["bookId", "ownerUid", "previousStock", "newStock", "previousStatus", "newStatus", "reason", "createdAt"]
+    },
+    "CirculationRequest": {
+      "title": "CirculationRequest",
+      "description": "Pengajuan tukar baca atau peminjaman buku antaranggota komunitas.",
+      "type": "object",
+      "properties": {
+        "bookId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "bookTitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 180
+        },
+        "bookOwnerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "requesterUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "requesterName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["tukar", "pinjam"]
+        },
+        "offeredBookTitle": {
+          "type": "string",
+          "maxLength": 180
+        },
+        "city": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Menunggu", "Disetujui", "Selesai", "Ditolak"]
+        },
+        "returnStatus": {
+          "type": "string",
+          "enum": [
+            "Belum Diambil",
+            "Sedang Dipinjam",
+            "Menunggu Verifikasi Kembali",
+            "Sudah Dikembalikan",
+            "Tidak Berlaku"
+          ]
+        },
+        "dueDateLabel": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "returnedAtLabel": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "bookId",
+        "bookTitle",
+        "bookOwnerUid",
+        "requesterUid",
+        "requesterName",
+        "mode",
+        "city",
+        "note",
+        "status",
+        "returnStatus",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CommunityOrder": {
+      "title": "CommunityOrder",
+      "description": "Transaksi pembelian buku komunitas dengan rincian pengiriman dan status pembayaran.",
+      "type": "object",
+      "properties": {
+        "orderNumber": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 40,
+          "pattern": "^[a-zA-Z0-9\\-]+$"
+        },
+        "buyerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "buyerName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "deliveryMethod": {
+          "type": "string",
+          "enum": ["simpul", "kurir", "ekspedisi"]
+        },
+        "paymentMethod": {
+          "type": "string",
+          "enum": ["qris", "transfer", "cod"]
+        },
+        "totalIdr": {
+          "type": "number"
+        },
+        "itemCount": {
+          "type": "integer"
+        },
+        "itemTitles": {
+          "type": "array"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Menunggu", "Diproses", "Selesai"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "orderNumber",
+        "buyerUid",
+        "buyerName",
+        "deliveryMethod",
+        "paymentMethod",
+        "totalIdr",
+        "itemCount",
+        "itemTitles",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UserPublicProfile": {
+      "title": "UserPublicProfile",
+      "description": "Profil publik anggota komunitas pembaca.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "city": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "communityName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "city", "communityName", "createdAt", "updatedAt"]
+    },
+    "UserPrivateProfile": {
+      "title": "UserPrivateProfile",
+      "description": "Data kontak pribadi anggota (terisolasi dari pembaca publik).",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 160
+        },
+        "phone": {
+          "type": "string",
+          "maxLength": 30
+        },
+        "address": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/communityNodes/{nodeId}": {
+      "schema": { "$ref": "#/entities/CommunityNode" },
+      "description": "Daftar simpul komunitas taman baca dan lapak buku Indonesia."
+    },
+    "/books/{bookId}": {
+      "schema": { "$ref": "#/entities/BookInventory" },
+      "description": "Inventaris buku milik anggota komunitas dengan metadata ISBN dan status stok."
+    },
+    "/books/{bookId}/stockLogs/{logId}": {
+      "schema": { "$ref": "#/entities/InventoryStockLog" },
+      "description": "Log audit perubahan stok dan status ketersediaan tiap eksemplar."
+    },
+    "/circulationRequests/{requestId}": {
+      "schema": { "$ref": "#/entities/CirculationRequest" },
+      "description": "Permintaan tukar baca dan peminjaman buku antaranggota."
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/CommunityOrder" },
+      "description": "Pesanan pembelian buku antaranggota komunitas."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserPublicProfile" },
+      "description": "Profil publik anggota komunitas."
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/UserPrivateProfile" },
+      "description": "Data kontak PII anggota yang hanya dapat diakses pemilik akun."
+    }
+  }
+}

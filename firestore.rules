@@ -1,0 +1,400 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Startup connection validation document
+    match /test/connection {
+      allow get: if true;
+    }
+
+    // Shared helper primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'lamemaparandy@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidCategory(cat) {
+      return cat in [
+        'Sastra & Fiksi',
+        'Sejarah & Nusantara',
+        'Filsafat & Sosial',
+        'Arsitektur & Seni',
+        'Bisnis & Ekonomi',
+        'Sains & Teknologi'
+      ];
+    }
+
+    function isValidCondition(cond) {
+      return cond in [
+        'Baru Segel',
+        'Bekas Terawat (95%)',
+        'Bekas Layak Baca (85%)',
+        'Edisi Kolektor'
+      ];
+    }
+
+    function isValidMode(mode) {
+      return mode in ['beli', 'tukar', 'pinjam'];
+    }
+
+    function isValidStockStatus(status) {
+      return status in ['Tersedia', 'Dipesan', 'Dipinjam', 'Habis'];
+    }
+
+    // Entity validators
+    function isValidBook(data) {
+      return data.keys().hasAll([
+        'isbn', 'title', 'author', 'publisher', 'year', 'pages', 'language',
+        'category', 'condition', 'mode', 'stockStatus', 'stock', 'priceIdr',
+        'fairMarketBenchmarkIdr', 'city', 'communityName', 'ownerUid',
+        'ownerName', 'synopsis', 'coverImage', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'isbn', 'title', 'author', 'publisher', 'year', 'pages', 'language',
+        'category', 'condition', 'mode', 'stockStatus', 'stock', 'priceIdr',
+        'fairMarketBenchmarkIdr', 'city', 'communityName', 'ownerUid',
+        'ownerName', 'synopsis', 'coverImage', 'exchangePreference',
+        'sourceUrl', 'createdAt', 'updatedAt'
+      ])
+      && data.isbn is string && data.isbn.size() >= 10 && data.isbn.size() <= 20 && data.isbn.matches('^[0-9X\\-]+$')
+      && data.title is string && data.title.size() >= 1 && data.title.size() <= 180
+      && data.author is string && data.author.size() >= 1 && data.author.size() <= 120
+      && data.publisher is string && data.publisher.size() >= 1 && data.publisher.size() <= 120
+      && data.year is int && data.year >= 1900 && data.year <= 2030
+      && data.pages is int && data.pages >= 1 && data.pages <= 10000
+      && data.language is string && data.language.size() >= 2 && data.language.size() <= 50
+      && data.category is string && isValidCategory(data.category)
+      && data.condition is string && isValidCondition(data.condition)
+      && data.mode is string && isValidMode(data.mode)
+      && data.stockStatus is string && isValidStockStatus(data.stockStatus)
+      && data.stock is int && data.stock >= 0 && data.stock <= 1000
+      && (data.priceIdr is int || data.priceIdr is float) && data.priceIdr >= 0 && data.priceIdr <= 50000000
+      && (data.fairMarketBenchmarkIdr is int || data.fairMarketBenchmarkIdr is float) && data.fairMarketBenchmarkIdr >= 0 && data.fairMarketBenchmarkIdr <= 50000000
+      && data.city is string && data.city.size() >= 2 && data.city.size() <= 60
+      && data.communityName is string && data.communityName.size() >= 2 && data.communityName.size() <= 100
+      && isValidId(data.ownerUid)
+      && data.ownerName is string && data.ownerName.size() >= 1 && data.ownerName.size() <= 80
+      && data.synopsis is string && data.synopsis.size() <= 1200
+      && data.coverImage is string && data.coverImage.size() <= 500
+      && (!('exchangePreference' in data) || (data.exchangePreference is string && data.exchangePreference.size() <= 300))
+      && (!('sourceUrl' in data) || (data.sourceUrl is string && data.sourceUrl.size() <= 500))
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidStockLog(data, bookId) {
+      return data.keys().hasAll([
+        'bookId', 'ownerUid', 'previousStock', 'newStock',
+        'previousStatus', 'newStatus', 'reason', 'createdAt'
+      ])
+      && data.keys().hasOnly([
+        'bookId', 'ownerUid', 'previousStock', 'newStock',
+        'previousStatus', 'newStatus', 'reason', 'createdAt'
+      ])
+      && data.bookId == bookId
+      && isValidId(data.ownerUid)
+      && data.ownerUid == request.auth.uid
+      && data.previousStock is int && data.previousStock >= 0 && data.previousStock <= 1000
+      && data.newStock is int && data.newStock >= 0 && data.newStock <= 1000
+      && data.previousStatus is string && isValidStockStatus(data.previousStatus)
+      && data.newStatus is string && isValidStockStatus(data.newStatus)
+      && data.reason is string && data.reason.size() >= 2 && data.reason.size() <= 160
+      && data.createdAt is timestamp
+      && data.createdAt == request.time;
+    }
+
+    function isValidCirculationRequest(data) {
+      return data.keys().hasAll([
+        'bookId', 'bookTitle', 'bookOwnerUid', 'requesterUid',
+        'requesterName', 'mode', 'city', 'note', 'status',
+        'returnStatus', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'bookId', 'bookTitle', 'bookOwnerUid', 'requesterUid',
+        'requesterName', 'mode', 'offeredBookTitle', 'city', 'note',
+        'status', 'returnStatus', 'dueDateLabel', 'returnedAtLabel',
+        'createdAt', 'updatedAt'
+      ])
+      && isValidId(data.bookId)
+      && data.bookTitle is string && data.bookTitle.size() >= 1 && data.bookTitle.size() <= 180
+      && isValidId(data.bookOwnerUid)
+      && isValidId(data.requesterUid)
+      && data.requesterName is string && data.requesterName.size() >= 1 && data.requesterName.size() <= 80
+      && data.mode in ['tukar', 'pinjam']
+      && (!('offeredBookTitle' in data) || (data.offeredBookTitle is string && data.offeredBookTitle.size() <= 180))
+      && data.city is string && data.city.size() >= 2 && data.city.size() <= 60
+      && data.note is string && data.note.size() <= 400
+      && data.status in ['Menunggu', 'Disetujui', 'Selesai', 'Ditolak']
+      && data.returnStatus in [
+        'Belum Diambil',
+        'Sedang Dipinjam',
+        'Menunggu Verifikasi Kembali',
+        'Sudah Dikembalikan',
+        'Tidak Berlaku'
+      ]
+      && (!('dueDateLabel' in data) || (data.dueDateLabel is string && data.dueDateLabel.size() <= 40))
+      && (!('returnedAtLabel' in data) || (data.returnedAtLabel is string && data.returnedAtLabel.size() <= 40))
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidOrder(data) {
+      return data.keys().hasAll([
+        'orderNumber', 'buyerUid', 'buyerName', 'deliveryMethod',
+        'paymentMethod', 'totalIdr', 'itemCount', 'itemTitles',
+        'status', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'orderNumber', 'buyerUid', 'buyerName', 'deliveryMethod',
+        'paymentMethod', 'totalIdr', 'itemCount', 'itemTitles',
+        'status', 'createdAt', 'updatedAt'
+      ])
+      && data.orderNumber is string && data.orderNumber.size() >= 4 && data.orderNumber.size() <= 40 && data.orderNumber.matches('^[a-zA-Z0-9\\-]+$')
+      && isValidId(data.buyerUid)
+      && data.buyerName is string && data.buyerName.size() >= 2 && data.buyerName.size() <= 80
+      && data.deliveryMethod in ['simpul', 'kurir', 'ekspedisi']
+      && data.paymentMethod in ['qris', 'transfer', 'cod']
+      && (data.totalIdr is int || data.totalIdr is float) && data.totalIdr >= 0 && data.totalIdr <= 200000000
+      && data.itemCount is int && data.itemCount >= 1 && data.itemCount <= 50
+      && data.itemTitles is list && data.itemTitles.size() >= 1 && data.itemTitles.size() <= 20 && data.itemTitles[0] is string && data.itemTitles[0].size() <= 180
+      && data.status in ['Menunggu', 'Diproses', 'Selesai']
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidUserPublic(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'city', 'communityName', 'createdAt', 'updatedAt'])
+      && data.keys().hasOnly(['uid', 'displayName', 'city', 'communityName', 'createdAt', 'updatedAt'])
+      && data.uid == userId
+      && isValidId(data.uid)
+      && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80
+      && data.city is string && data.city.size() >= 2 && data.city.size() <= 60
+      && data.communityName is string && data.communityName.size() >= 2 && data.communityName.size() <= 100
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidUserPrivate(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'updatedAt'])
+      && data.keys().hasOnly(['uid', 'email', 'phone', 'address', 'updatedAt'])
+      && data.uid == userId
+      && isValidId(data.uid)
+      && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+      && (!('phone' in data) || (data.phone is string && data.phone.size() <= 30))
+      && (!('address' in data) || (data.address is string && data.address.size() <= 300))
+      && data.updatedAt is timestamp
+      && data.updatedAt == request.time;
+    }
+
+    // Community Nodes (public catalog metadata, admin-managed writes)
+    match /communityNodes/{nodeId} {
+      allow get: if isValidId(nodeId);
+      allow list: if true;
+      allow create, update, delete: if isAdmin() && isValidId(nodeId);
+    }
+
+    // Admins lookup collection
+    match /admins/{adminId} {
+      allow get: if isOwner(adminId) || isAdmin();
+      allow list, write: if false;
+    }
+
+    // Books Inventory Collection (Public catalog read, strictly verified owner writes)
+    match /books/{bookId} {
+      allow get: if isValidId(bookId);
+      allow list: if true;
+
+      allow create: if isVerifiedUser()
+        && isValidId(bookId)
+        && isValidBook(incoming())
+        && incoming().ownerUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(bookId)
+        && isValidBook(incoming())
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            existing().ownerUid == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'stock', 'stockStatus', 'priceIdr', 'condition',
+              'mode', 'synopsis', 'exchangePreference', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isVerifiedUser()
+        && isValidId(bookId)
+        && (existing().ownerUid == request.auth.uid || isAdmin());
+
+      // Subcollection: Stock mutation logs with Master Gate to parent book
+      match /stockLogs/{logId} {
+        allow get: if isSignedIn() && isValidId(bookId) && isValidId(logId)
+          && (get(/databases/$(database)/documents/books/$(bookId)).data.ownerUid == request.auth.uid || isAdmin());
+        allow list: if isSignedIn() && resource.data.ownerUid == request.auth.uid;
+        allow create: if isVerifiedUser()
+          && isValidId(bookId)
+          && isValidId(logId)
+          && isValidStockLog(incoming(), bookId)
+          && exists(/databases/$(database)/documents/books/$(bookId))
+          && get(/databases/$(database)/documents/books/$(bookId)).data.ownerUid == request.auth.uid;
+        allow update, delete: if false;
+      }
+    }
+
+    // Circulation Requests (Tukar & Pinjam)
+    match /circulationRequests/{requestId} {
+      allow get: if isSignedIn() && isValidId(requestId)
+        && (existing().requesterUid == request.auth.uid || existing().bookOwnerUid == request.auth.uid || isAdmin());
+      allow list: if isSignedIn()
+        && (resource.data.requesterUid == request.auth.uid || resource.data.bookOwnerUid == request.auth.uid);
+
+      allow create: if isVerifiedUser()
+        && isValidId(requestId)
+        && isValidCirculationRequest(incoming())
+        && incoming().requesterUid == request.auth.uid
+        && incoming().status == 'Menunggu'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/books/$(incoming().bookId));
+
+      allow update: if isVerifiedUser()
+        && isValidId(requestId)
+        && isValidCirculationRequest(incoming())
+        && incoming().bookId == existing().bookId
+        && incoming().bookOwnerUid == existing().bookOwnerUid
+        && incoming().requesterUid == existing().requesterUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && !(existing().status in ['Selesai', 'Ditolak'])
+        && (
+          isAdmin() ||
+          (
+            existing().bookOwnerUid == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'returnStatus', 'dueDateLabel', 'returnedAtLabel', 'updatedAt'
+            ])
+          ) ||
+          (
+            existing().requesterUid == request.auth.uid &&
+            incoming().status == 'Ditolak' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'returnStatus', 'updatedAt'])
+          ) ||
+          (
+            existing().requesterUid == request.auth.uid &&
+            existing().status == 'Disetujui' &&
+            existing().mode == 'pinjam' &&
+            incoming().status == 'Disetujui' &&
+            incoming().returnStatus == 'Menunggu Verifikasi Kembali' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['returnStatus', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isAdmin() && isValidId(requestId);
+    }
+
+    // Community Purchase Orders
+    match /orders/{orderId} {
+      allow get: if isSignedIn() && isValidId(orderId)
+        && (existing().buyerUid == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && resource.data.buyerUid == request.auth.uid;
+
+      allow create: if isVerifiedUser()
+        && isValidId(orderId)
+        && isValidOrder(incoming())
+        && incoming().buyerUid == request.auth.uid
+        && incoming().status == 'Menunggu'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(orderId)
+        && isValidOrder(incoming())
+        && incoming().orderNumber == existing().orderNumber
+        && incoming().buyerUid == existing().buyerUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && existing().status != 'Selesai'
+        && (
+          isAdmin() ||
+          (
+            existing().buyerUid == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isAdmin() && isValidId(orderId);
+    }
+
+    // Users Public & Private Split Collection (PII isolation)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isSignedIn();
+      allow list: if false;
+
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserPublic(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserPublic(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'city', 'communityName', 'updatedAt']);
+
+      allow delete: if false;
+
+      match /private/{docId} {
+        allow get: if isValidId(userId) && isValidId(docId) && (isOwner(userId) || isAdmin());
+        allow list: if isValidId(userId) && (isOwner(userId) || isAdmin());
+        allow create, update: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(docId)
+          && isOwner(userId)
+          && isValidUserPrivate(incoming(), userId);
+        allow delete: if false;
+      }
+    }
+  }
+}
